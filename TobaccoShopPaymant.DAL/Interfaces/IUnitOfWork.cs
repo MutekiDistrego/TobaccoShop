@@ -10,8 +10,8 @@ namespace TobaccoShopPaymant.DAL.Interfaces
     {
         IClientRepository Clients { get; }
         IOrderRepository Orders { get; }
-        IOrderItemRepository OrderItems { get; } // Новий репозиторій
-        IOrderPaymentRepository Payments { get; } // Перейменовано
+        IOrderItemRepository OrderItems { get; }
+        IOrderPaymentRepository Payments { get; } 
 
         Task BeginTransactionAsync(CancellationToken cancellationToken = default);
         Task CommitAsync(CancellationToken cancellationToken = default);

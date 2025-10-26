@@ -10,7 +10,6 @@ namespace TobaccoShopPaymant.DAL.Interfaces
     {
         Task<T?> GetByIdAsync(long id, CancellationToken cancellationToken = default);
         Task<IEnumerable<T>> GetAllAsync(CancellationToken cancellationToken = default);
-        // Повертаємо long, оскільки Id в нас BIGSERIAL (long)
         Task<long> CreateAsync(T entity, CancellationToken cancellationToken = default);
         Task<bool> UpdateAsync(T entity, CancellationToken cancellationToken = default);
         Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default);

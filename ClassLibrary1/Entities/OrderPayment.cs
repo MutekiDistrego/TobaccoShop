@@ -1,22 +1,33 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
 namespace TobaccoShopPaymant.Domain.Entities
 {
+
+    [Table("orderpayments")] 
     public class OrderPayment
     {
-        // Одночасно Primary Key та Foreign Key
-        public long OrderId { get; set; }
+        [Key]
+        [Column("orderid")]
+        public long OrderId { get; set; } 
 
-        public required string PaymentIntentId { get; set; }
-        public short Status { get; set; } // 0: Pending, 1: Success, 2: Failed
+        [Column("paymentintentid")]
+        public string PaymentIntentId { get; set; } = string.Empty;
+
+        [Column("status")]
+        public short Status { get; set; }
+
+        [Column("amount")]
         public decimal Amount { get; set; }
-        public DateTime? PaidAt { get; set; } // DateTime? (nullable)
 
-        // Навігаційна властивість
+        [Column("paidat")]
+        public DateTime? PaidAt { get; set; }
+
         public Order Order { get; set; } = null!;
     }
 }
