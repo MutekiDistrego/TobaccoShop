@@ -1,68 +1,121 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Dapper;
+using Microsoft.Extensions.Configuration;
+using Npgsql;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
-using TobaccoShopPaymant.DAL.Data;
 using TobaccoShopPaymant.DAL.Interfaces;
-using TobaccoShopPaymant.Domain.Entities;
 
 namespace TobaccoShopPaymant.DAL.Repositories
 {
-    public class Repository<T> : IRepository<T> where T : class
+    public abstract class DapperRepository<T> : IRepository<T> where T : class
     {
-        protected readonly ApplicationDbContext _context;
-        protected readonly DbSet<T> _dbSet;
+        protected readonly string _connectionString;
+        protected readonly string _tableName;
 
-        public Repository(ApplicationDbContext context)
+        protected DapperRepository(IConfiguration configuration)
         {
-            _context = context;
-            _dbSet = context.Set<T>();
+            _connectionString = configuration.GetConnectionString("DefaultConnection")
+                                ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+ 
+            _tableName = typeof(T).Name.ToLower() + "s";
         }
 
-        public async Task<T?> GetByIdAsync(long id, CancellationToken cancellationToken = default)
+        protected NpgsqlConnection CreateConnection()
+            => new NpgsqlConnection(_connectionString);
+
+        public virtual async Task<T?> GetByIdAsync(long id, CancellationToken cancellationToken = default)
         {
-            return await _dbSet.FindAsync(new object[] { id }, cancellationToken);
+            var sql = $"SELECT * FROM \"{_tableName}\" WHERE \"id\" = @Id AND \"isdeleted\" = false";
+            await using var connection = CreateConnection();
+            await connection.OpenAsync(cancellationToken);
+
+            return await connection.QuerySingleOrDefaultAsync<T>(
+                new CommandDefinition(sql, new { Id = id }, cancellationToken: cancellationToken)
+            );
         }
 
-        public async Task<IEnumerable<T>> GetAllAsync(CancellationToken cancellationToken = default)
+        public virtual async Task<IEnumerable<T>> GetAllAsync(CancellationToken cancellationToken = default)
         {
-            return await _dbSet.AsNoTracking().ToListAsync(cancellationToken);
+            var sql = $"SELECT * FROM \"{_tableName}\" WHERE \"isdeleted\" = false";
+            await using var connection = CreateConnection();
+            await connection.OpenAsync(cancellationToken);
+
+            return await connection.QueryAsync<T>(
+                new CommandDefinition(sql, cancellationToken: cancellationToken)
+            );
         }
 
-        public async Task<long> CreateAsync(T entity, CancellationToken cancellationToken = default)
+        public virtual async Task<long> CreateAsync(T entity, CancellationToken cancellationToken = default)
         {
-            await _dbSet.AddAsync(entity, cancellationToken);
-            await _context.SaveChangesAsync(cancellationToken);
-            if (entity is Client client && client.Id > 0) return client.Id;
-            if (entity is Order order && order.Id > 0) return order.Id;
-            if (entity is OrderItem orderItem && orderItem.Id > 0) return orderItem.Id;
-            var entityType = typeof(T);
-            var idProperty = entityType.GetProperty("Id");
-            return (long)(idProperty?.GetValue(entity) ?? 0);
+            var sql = GenerateInsertQuery();
+            await using var connection = CreateConnection();
+            await connection.OpenAsync(cancellationToken);
+
+            return await connection.ExecuteScalarAsync<long>(
+                new CommandDefinition(sql, entity, cancellationToken: cancellationToken)
+            );
         }
 
-        public async Task<bool> UpdateAsync(T entity, CancellationToken cancellationToken = default)
+        public virtual async Task<bool> UpdateAsync(T entity, CancellationToken cancellationToken = default)
         {
-            _dbSet.Update(entity);
+            var sql = GenerateUpdateQuery();
+            await using var connection = CreateConnection();
+            await connection.OpenAsync(cancellationToken);
+
+            await connection.ExecuteAsync(
+                new CommandDefinition(sql, entity, cancellationToken: cancellationToken)
+            );
+
             return true;
         }
 
-        public async Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default)
+        public virtual async Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default)
         {
-            var entity = await GetByIdAsync(id, cancellationToken);
-            if (entity == null) return false;
-            if (entity.GetType().GetProperty("IsDeleted") != null)
-            {
-                entity.GetType().GetProperty("IsDeleted")!.SetValue(entity, true);
-                _dbSet.Update(entity);
-            }
-            else
-            {
-                _dbSet.Remove(entity);
-            }
+            var sql = $"UPDATE \"{_tableName}\" SET \"isdeleted\" = true WHERE \"id\" = @Id";
+            await using var connection = CreateConnection();
+            await connection.OpenAsync(cancellationToken);
+
+            await connection.ExecuteAsync(
+                new CommandDefinition(sql, new { Id = id }, cancellationToken: cancellationToken)
+            );
+
             return true;
+        }
+
+        private string GenerateInsertQuery()
+        {
+            var insertQuery = new StringBuilder($"INSERT INTO \"{_tableName}\" (");
+
+            var properties = typeof(T).GetProperties()
+                .Where(p => p.Name != "Id" &&
+                            (!typeof(System.Collections.IEnumerable).IsAssignableFrom(p.PropertyType) || p.PropertyType == typeof(string)))
+                .ToList();
+
+            properties.ForEach(p => insertQuery.Append($"\"{p.Name.ToLower()}\","));
+            insertQuery.Remove(insertQuery.Length - 1, 1).Append(") VALUES (");
+            properties.ForEach(p => insertQuery.Append($"@{p.Name},"));
+            insertQuery.Remove(insertQuery.Length - 1, 1).Append(") RETURNING \"id\";");
+
+            return insertQuery.ToString();
+        }
+
+        private string GenerateUpdateQuery()
+        {
+            var updateQuery = new StringBuilder($"UPDATE \"{_tableName}\" SET ");
+
+            var properties = typeof(T).GetProperties()
+                .Where(p => p.Name != "Id" &&
+                            (!typeof(System.Collections.IEnumerable).IsAssignableFrom(p.PropertyType) || p.PropertyType == typeof(string)))
+                .ToList();
+
+            properties.ForEach(p => updateQuery.Append($"\"{p.Name.ToLower()}\" = @{p.Name},"));
+            updateQuery.Remove(updateQuery.Length - 1, 1).Append(" WHERE \"id\" = @Id");
+
+            return updateQuery.ToString();
         }
     }
 }

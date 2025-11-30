@@ -1,4 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Dapper;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,17 +12,23 @@ using TobaccoShopPaymant.Domain.Entities;
 
 namespace TobaccoShopPaymant.DAL.Repositories
 {
-    public class OrderPaymentRepository : Repository<OrderPayment>, IOrderPaymentRepository
+    public class OrderPaymentRepository : DapperRepository<OrderPayment>, IOrderPaymentRepository
     {
-        public OrderPaymentRepository(ApplicationDbContext context) : base(context)
-        {
-        }
+        public OrderPaymentRepository(IConfiguration configuration) : base(configuration) { }
 
         public async Task<OrderPayment?> GetByIntentIdAsync(string paymentIntentId, CancellationToken cancellationToken = default)
         {
-            return await _dbSet
-                .AsNoTracking()
-                .FirstOrDefaultAsync(op => op.PaymentIntentId == paymentIntentId, cancellationToken);
+            var sql = $@"
+            SELECT * FROM ""{_tableName}"" 
+            WHERE ""PaymentIntentId"" = @PaymentIntentId
+              AND ""IsDeleted"" = false
+            LIMIT 1;";
+
+            using var connection = CreateConnection();
+            return await connection.QueryFirstOrDefaultAsync<OrderPayment>(
+                new CommandDefinition(sql, new { PaymentIntentId = paymentIntentId }, cancellationToken: cancellationToken)
+            );
         }
     }
+
 }

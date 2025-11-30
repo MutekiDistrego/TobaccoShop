@@ -11,7 +11,7 @@ using TobaccoShopPaymant.DAL.Data;
 
 namespace TobaccoShopPaymant.DAL.Migrations
 {
-    [DbContext(typeof(ApplicationDbContext))]
+    [DbContext(typeof(DapperContext))]
     [Migration("20251026165817_InitialSetup")]
     partial class InitialSetup
     {

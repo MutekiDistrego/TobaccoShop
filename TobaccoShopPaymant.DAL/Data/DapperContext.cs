@@ -9,9 +9,9 @@ using TobaccoShopPaymant.Domain.Entities;
 
 namespace TobaccoShopPaymant.DAL.Data
 {
-    public class ApplicationDbContext : DbContext
+    public class DapperContext : DbContext
     {
-        public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+        public DapperContext(DbContextOptions<DapperContext> options)
             : base(options)
         {
         }

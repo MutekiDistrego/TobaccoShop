@@ -10,6 +10,7 @@ namespace TobaccoShopPaymant.DAL.Interfaces
     public interface IOrderItemRepository : IRepository<OrderItem>
     {
         Task<IEnumerable<OrderItem>> GetByOrderIdAsync(long orderId, CancellationToken cancellationToken = default);
+
         Task CreateBulkAsync(IEnumerable<OrderItem> items, CancellationToken cancellationToken = default);
     }
 }

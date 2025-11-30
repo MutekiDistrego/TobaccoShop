@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Configuration;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,76 +12,28 @@ namespace TobaccoShopPaymant.DAL.Repositories
 {
     public class UnitOfWork : IUnitOfWork
     {
-        private readonly ApplicationDbContext _context;
-        private IDbContextTransaction? _currentTransaction;
+        private readonly IConfiguration _configuration;
+
         private IClientRepository? _clientRepository;
         private IOrderRepository? _orderRepository;
         private IOrderItemRepository? _orderItemRepository;
         private IOrderPaymentRepository? _paymentRepository;
 
-        public UnitOfWork(ApplicationDbContext context)
+        public UnitOfWork(IConfiguration configuration)
         {
-            _context = context;
-        }
-        public IClientRepository Clients => _clientRepository ??= new ClientRepository(_context);
-        public IOrderRepository Orders => _orderRepository ??= new OrderRepository(_context);
-        public IOrderItemRepository OrderItems => _orderItemRepository ??= new OrderItemRepository(_context);
-        public IOrderPaymentRepository Payments => _paymentRepository ??= new OrderPaymentRepository(_context);
-
-        public async Task BeginTransactionAsync(CancellationToken cancellationToken = default)
-        {
-            if (_currentTransaction != null)
-            {
-                throw new InvalidOperationException("Transaction already started.");
-            }
-
-            _currentTransaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+            _configuration = configuration;
         }
 
-        public async Task CommitAsync(CancellationToken cancellationToken = default)
-        {
-            if (_currentTransaction == null)
-            {
-                throw new InvalidOperationException("Transaction was not started or already completed.");
-            }
+        public IClientRepository Clients => _clientRepository ??= new ClientRepository(_configuration);
+        public IOrderRepository Orders => _orderRepository ??= new OrderRepository(_configuration);
+        public IOrderItemRepository OrderItems => _orderItemRepository ??= new OrderItemRepository(_configuration);
+        public IOrderPaymentRepository Payments => _paymentRepository ??= new OrderPaymentRepository(_configuration);
 
-            try
-            {
-                await _context.SaveChangesAsync(cancellationToken);
-                await _currentTransaction.CommitAsync(cancellationToken);
-            }
-            catch
-            {
-                await RollbackAsync(cancellationToken);
-                throw;
-            }
-            finally
-            {
-                _currentTransaction.Dispose();
-                _currentTransaction = null;
-            }
-        }
+        public Task BeginTransactionAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task CommitAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task RollbackAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task SaveChangesAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-        public async Task RollbackAsync(CancellationToken cancellationToken = default)
-        {
-            if (_currentTransaction == null) return;
-
-            await _currentTransaction.RollbackAsync(cancellationToken);
-            _currentTransaction.Dispose();
-            _currentTransaction = null;
-        }
-
-        public async Task SaveChangesAsync(CancellationToken cancellationToken = default)
-        {
-            if (_currentTransaction == null)
-            {
-                await _context.SaveChangesAsync(cancellationToken);
-            }
-        }
-
-        public void Dispose()
-        {
-            _context.Dispose();
-        }
+        public void Dispose() { }
     }
 }

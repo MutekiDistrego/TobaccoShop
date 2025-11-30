@@ -10,7 +10,7 @@ using TobaccoShopPaymant.DAL.Data;
 
 namespace TobaccoShopPaymant.DAL.Migrations
 {
-    [DbContext(typeof(ApplicationDbContext))]
+    [DbContext(typeof(DapperContext))]
     partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     {
         protected override void BuildModel(ModelBuilder modelBuilder)

@@ -10,16 +10,16 @@ using TobaccoShopPaymant.DAL.Data;
 
 namespace TobaccoShopPaymant.DAL
 {
-    public class ApplicationDbContextFactory : IDesignTimeDbContextFactory<ApplicationDbContext>
+    public class DapperContextFactory : IDesignTimeDbContextFactory<DapperContext>
     {
-        public ApplicationDbContext CreateDbContext(string[] args)
+        public DapperContext CreateDbContext(string[] args)
         {
             var connectionString = "Host=localhost;Port=5432;Database=TabaccoShopPaymentService;Username=postgres;Password=root";
 
-            var optionsBuilder = new DbContextOptionsBuilder<ApplicationDbContext>();
+            var optionsBuilder = new DbContextOptionsBuilder<DapperContext>();
             optionsBuilder.UseNpgsql(connectionString);
 
-            return new ApplicationDbContext(optionsBuilder.Options);
+            return new DapperContext(optionsBuilder.Options);
         }
     }
 }

@@ -14,4 +14,5 @@ namespace TobaccoShopPaymant.DAL.Interfaces
         Task<bool> UpdateAsync(T entity, CancellationToken cancellationToken = default);
         Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default);
     }
+
 }
